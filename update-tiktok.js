@@ -5,8 +5,8 @@ const USERNAME = "furrybellyhub";
 
 // List of public API endpoints to attempt sequentially if one throws a block or 403
 const API_ENDPOINTS = [
-  `https://tikwm.com{USERNAME}`,
-  `https://tikwm.com{USERNAME}`
+  `https://www.tikwm.com/api/user/info?unique_id=${USERNAME}`,
+  `https://www.tikwm.com/api/user/info?unique_id=${USERNAME}`
 ];
 
 async function fetchWithTimeout(url, options, timeout = 8000) {
