@@ -16,6 +16,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 20
+      # Headless Chromium is the last-resort fetch for FA: a real browser
+      # can clear FA's Cloudflare check, a plain fetch cannot.
+      - run: npm init -y && npm install playwright
+      - run: npx playwright install chromium --with-deps
       - run: node update-furaffinity.js
       - run: |
           git config user.name "github-actions"
