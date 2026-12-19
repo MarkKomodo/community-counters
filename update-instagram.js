@@ -15,7 +15,7 @@ function getPreviousFollowers() {
 
 async function run() {
   const response = await fetch(
-    `https://socialblade.com/instagram/user/${USERNAME}`,
+    `https://dumpor.io/v/${USERNAME}`,
     {
       headers: {
         "User-Agent": "Mozilla/5.0",
@@ -24,23 +24,29 @@ async function run() {
     }
   );
 
+  if (!response.ok) {
+    console.log(`Fetch failed with status ${response.status}, keeping previous value`);
+    return;
+  }
+
   const html = await response.text();
 
   /*
-    SocialBlade usually renders followers like:
+    The source renders followers like:
 
-    <span class="YouTubeUserTopInfo">18,742</span>
-    <span class="YouTubeUserTopLight">Followers</span>
+    <span>Followers</span>
+    ...
+    <dd>106</dd>
   */
 
   const match = html.match(
-    /([\d,]+)<\/span>\s*<span[^>]*>Followers/i
+    /Followers<\/span>[\s\S]{0,800}?<dd[^>]*>\s*([\d,]+)\s*<\/dd>/i
   );
 
   const oldFollowers = getPreviousFollowers();
 
   if (!match) {
-    console.log("SocialBlade follower count not found, keeping previous value");
+    console.log("Follower count not found, keeping previous value");
     return;
   }
 
