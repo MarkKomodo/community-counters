@@ -60,22 +60,87 @@ async function fetchPage(user) {
       }
     });
     if (res.ok) {
-      console.log("direct fetch OK");
-      return await res.text();
+      const text = await res.text();
+      if (text.includes("Watched by")) {
+        console.log("direct fetch OK");
+        return text;
+      }
+      console.log("direct fetch OK but no 'Watched by' (likely a bot check), trying reader proxy...");
+    } else {
+      console.log(`direct fetch HTTP ${res.status}, trying reader proxy...`);
     }
-    console.log(`direct fetch HTTP ${res.status}, trying reader proxy...`);
   } catch (err) {
     console.log(`direct fetch error (${err.message}), trying reader proxy...`);
   }
 
   // Attempt 2: r.jina.ai reader proxy - fetches from their servers instead
   // (free tier is fine for a 30-minute cron)
-  const res2 = await fetch(`https://r.jina.ai/${target}`, {
-    headers: { "X-Return-Format": "html" }
-  });
-  if (!res2.ok) throw new Error(`reader proxy HTTP ${res2.status}`);
-  console.log("reader proxy fetch OK");
-  return await res2.text();
+  try {
+    const res2 = await fetch(`https://r.jina.ai/${target}`, {
+      headers: { "X-Return-Format": "html" }
+    });
+    if (res2.ok) {
+      const text2 = await res2.text();
+      if (text2.includes("Watched by")) {
+        console.log("reader proxy fetch OK");
+        return text2;
+      }
+      console.log("reader proxy fetch OK but no 'Watched by' (likely a bot check), trying FAExport...");
+    } else {
+      console.log(`reader proxy HTTP ${res2.status}, trying FAExport...`);
+    }
+  } catch (err) {
+    console.log(`reader proxy error (${err.message}), trying FAExport...`);
+  }
+
+  // Attempt 3: FAExport API - returns the profile as JSON, including
+  // watchers.count. It fetches FA from its own servers, so it can work
+  // when FA blocks the runner directly.
+  try {
+    const res3 = await fetch(
+      `https://faexport.spangle.org.uk/user/${encodeURIComponent(user)}.json`,
+      { headers: { "User-Agent": "community-counters/1.0" } }
+    );
+    if (res3.ok) {
+      const data = await res3.json();
+      const count = data?.watchers?.count;
+      if (typeof count === "number") {
+        console.log(`FAExport fetch OK, watchers: ${count}`);
+        return `Watched by ${count}`;
+      }
+      console.log("FAExport fetch OK but no watchers.count, trying browser...");
+    } else {
+      console.log(`FAExport HTTP ${res3.status}, trying browser...`);
+    }
+  } catch (err) {
+    console.log(`FAExport error (${err.message}), trying browser...`);
+  }
+
+  // Attempt 4: headless browser - a real Chromium can clear FA's
+  // Cloudflare check the way a plain fetch cannot. Needs the
+  // `playwright` package and a Chromium install (see workflow file).
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ headless: true, args: ["--no-sandbox"] });
+  try {
+    const page = await browser.newPage({
+      userAgent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+    });
+    await page.goto(target, { waitUntil: "domcontentloaded", timeout: 60000 });
+    try {
+      await page.waitForFunction(
+        () => document.body.innerText.includes("Watched by"),
+        { timeout: 30000 }
+      );
+    } catch {
+      console.log("browser loaded but 'Watched by' never appeared");
+    }
+    const text = await page.evaluate(() => document.body.innerText);
+    console.log("browser fetch OK");
+    return text;
+  } finally {
+    await browser.close();
+  }
 }
 
 // Fetch watcher count for one user
