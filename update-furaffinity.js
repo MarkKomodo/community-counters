@@ -160,13 +160,13 @@ async function run() {
       xml += `  <${acc.name}>${value}</${acc.name}>\n`;
       console.log(`${acc.name}: ${value} watchers`);
     } catch (err) {
-      // Keep the previous value if anything goes wrong
-      if (previous !== null) {
-        xml += `  <${acc.name}>${previous}</${acc.name}>\n`;
-        console.log(`${acc.name}: fetch failed (${err.message}), keeping ${previous}`);
-      } else {
-        console.log(`${acc.name}: fetch failed (${err.message}), no previous value`);
-      }
+      // Fail loudly: do NOT silently keep the previous value and report
+      // success. The file on disk keeps the last good value, but the
+      // workflow run must show as failed so a stale count is visible.
+      // (previous value ${previous} is left untouched in furaffinity.xml)
+      throw new Error(
+        `${acc.name}: all fetch methods failed (${err.message}); keeping previous value ${previous} in the file, failing the run so the stale count is not mistaken for a fresh one`
+      );
     }
   }
 
